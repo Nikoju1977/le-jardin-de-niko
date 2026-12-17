@@ -888,9 +888,9 @@ function renderTelemetry(data){
 }
 
 function windDir(deg){
-  if(deg == null) return '—';
+  if(typeof deg !== 'number' || !Number.isFinite(deg)) return '—';
   let dirs = ['N','NE','E','SE','S','SO','O','NO'];
-  return dirs[Math.round(((deg % 360) / 45)) % 8];
+  return dirs[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 }
 
 function renderMoon(){
@@ -1020,11 +1020,14 @@ function parseOracleJSON(raw){
   if(start < 0 || end < 0) throw new Error('JSON introuvable dans la réponse');
   clean = clean.slice(start, end + 1);
   let parsed = JSON.parse(clean);
-  if(!Array.isArray(parsed.do)) parsed.do = [];
-  if(!Array.isArray(parsed.dont)) parsed.dont = [];
-  if(!Array.isArray(parsed.forecast)) parsed.forecast = [];
-  if(typeof parsed.summary !== 'string') parsed.summary = '';
-  return parsed;
+  if(!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Briefing invalide');
+  let result = {do:[], dont:[], forecast:[], summary:''};
+  ['do','dont','forecast'].forEach(function(key){
+    if(Array.isArray(parsed[key])) result[key] = parsed[key].filter(function(item){return typeof item === 'string' && item.trim();}).map(function(item){return item.trim();});
+  });
+  if(typeof parsed.summary === 'string') result.summary = parsed.summary.trim();
+  if(!result.do.length && !result.dont.length && !result.forecast.length && !result.summary) throw new Error('Briefing sans contenu exploitable');
+  return result;
 }
 
 function launchOracle(){
